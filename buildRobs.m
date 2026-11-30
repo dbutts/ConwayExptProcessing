@@ -1,14 +1,10 @@
-function Robs_strct = buildRobs(spkDataXline, stimTiming, isTrialOfInterest, upSampleFactor)
+function Robs_strct = buildRobs(spkDataXline, stimTiming,upSampleFactor)
 
 % create by spkData = organizeSpikeDataByTrial(stimIntervals,plexon_fname, ks_path)
 
 % input must be either spkData.spkDataOnline or spkData.spkDataffline
-if nargin < 4
-    upSampleFactor = 1;
-end
-
 if nargin < 3
-    isTrialOfInterest = true(numel(stimIntervals)/2,1);
+    upSampleFactor = 1;
 end
 
 stimStartTimes = stimTiming.stimStartTimes;
@@ -23,9 +19,7 @@ stimFrameBinEdges = cellfun(@(startTime, stopTime, nFrames) linspace(startTime, 
     num2cell(numFrames), 'UniformOutput', false);
 
 % for each unit, bin spike times by frame bins to get spikes it produced on
-% each frame
-
-idx = find(isTrialOfInterest);
+% each framex
 
 SU_clusters = cell(1, num_arrays);
 MU_clusters = cell(1, num_arrays);
@@ -39,16 +33,21 @@ RobsMU = cell(1, num_arrays);
 array_num = 1;
 for a = 1:num_arrays
 
-    spk_clusters_ontrialsOfInterest = vertcat(spkDataXline(a).spk_clusters_cellArray{2*idx});
-    SU_clusters_ontrialsOfInterest = spk_clusters_ontrialsOfInterest(ismember(spk_clusters_ontrialsOfInterest, spkDataXline(a).SU_clusters));
-    MU_clusters_ontrialsOfInterest = spk_clusters_ontrialsOfInterest(ismember(spk_clusters_ontrialsOfInterest, spkDataXline(a).MU_clusters));
+    %spk_clusters_ontrialsOfInterest = vertcat(spkDataXline(a).spk_clusters_cellArray{2*idx});
+    %SU_clusters_ontrialsOfInterest = spk_clusters_ontrialsOfInterest(ismember(spk_clusters_ontrialsOfInterest, spkDataXline(a).SU_clusters));
+    %MU_clusters_ontrialsOfInterest = spk_clusters_ontrialsOfInterest(ismember(spk_clusters_ontrialsOfInterest, spkDataXline(a).MU_clusters));
 
-    SU_clusters{a} = unique(SU_clusters_ontrialsOfInterest);
-    MU_clusters{a} = unique(MU_clusters_ontrialsOfInterest);
+    % SU_clusters{a} = unique(SU_clusters_ontrialsOfInterest);
+    % MU_clusters{a} = unique(MU_clusters_ontrialsOfInterest);
 
-    SU_chans{a} = spkDataXline(a).SU_chans(ismember(SU_clusters{a}, spkDataXline(a).SU_clusters));
-    MU_chans{a} = spkDataXline(a).MU_chans(ismember(MU_clusters{a}, spkDataXline(a).MU_clusters));
+    SU_clusters{a} = spkDataXline(a).SU_clusters;
+    MU_clusters{a} = spkDataXline(a).MU_clusters;
+    % 
+    % SU_chans{a} = spkDataXline(a).SU_chans(ismember(SU_clusters{a}, spkDataXline(a).SU_clusters));
+    % MU_chans{a} = spkDataXline(a).MU_chans(ismember(MU_clusters{a}, spkDataXline(a).MU_clusters));
 
+     SU_chans{a} = spkDataXline(a).SU_chans;
+     MU_chans{a} = spkDataXline(a).MU_chans;
     nSU = numel(SU_clusters{a});
     nMU = numel(MU_clusters{a});
     SU_arrays{a} = repmat(array_num, nSU,1);
@@ -56,13 +55,13 @@ for a = 1:num_arrays
 
     all_clusters = [SU_clusters{a}; MU_clusters{a}];
 
-    Robs = zeros(numel(all_clusters),sum(numFrames(idx)), 'int8');
+    Robs = zeros(numel(all_clusters),sum(numFrames), 'int8');
     for unit= 1:numel(all_clusters)
         unitID = all_clusters(unit);
         foo = cellfun(@(spk,clust,frameBins) histcounts(spk(clust==unitID), frameBins),...
-            spkDataXline(a).spk_times_cellArray(2*idx),...
-            spkDataXline(a).spk_clusters_cellArray(2*idx),...
-            stimFrameBinEdges(idx), 'UniformOutput',false);
+            spkDataXline(a).spk_times_cellArray(2:2:end),...
+            spkDataXline(a).spk_clusters_cellArray(2:2:end),...
+            stimFrameBinEdges, 'UniformOutput',false);
         Robs(unit,:) = int8([foo{:}]);
     end
 

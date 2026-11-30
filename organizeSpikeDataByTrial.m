@@ -135,7 +135,6 @@ if nargin == 5 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
     end
 end
 
-
 % ONLINE SORTING
 
 %     wfcounts - 2-dimensional array of waveform counts for each unit

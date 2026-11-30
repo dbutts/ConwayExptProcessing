@@ -2,6 +2,7 @@ function data = makeDataStruct(filenameP, isTrialOfInterest,g_strcts, trial, ...
     PlexET_cellArrays, KofikoET_cellArrays, stimTiming, stim_mats,...
     spkDataXline, Robs_strct, events, ETdist_thresh, trialLabel, computerLocation)
 
+[spikeIDs, spike_ts_sorted] = renumberSpikeIDs(Robs_strct, spkDataXline, trial, stimTiming, isTrialOfInterest);
 %% %%%%%%%%%%%% Format output like PackageCloud %%%%%%%%%%%%
 % Get trial IDs (insane that there are trial numbers and IDs....)
 
@@ -55,6 +56,7 @@ else
     disc_diameter =nan(1, sum(stimTiming.numFrames(isTrialOfInterest)));
 end
 
+%%  Eye tracking
 X_fixationSpot = cellfun(@(x) x(1), {trial.m_pt2iFixationSpot}', 'UniformOutput',false);
 Y_fixationSpot = cellfun(@(x) x(2), {trial.m_pt2iFixationSpot}', 'UniformOutput',false);
 
@@ -107,10 +109,14 @@ ETtrace_raw = transpose([vertcat(PlexET_cellArrays.eyeX2_plexon_calib_cellArray{
 nSU = numel(Robs_strct.SU_clusters);
 nMU = numel(Robs_strct.MU_clusters);
 
-RobsSU = Robs_strct.Robs(1:nSU,:);
+% Get Robs for trials of intrerest
+
+frames_OnTrialsOfInterest_bool = repelem(isTrialOfInterest, stimTiming.numFrames);
+
+RobsSU = Robs_strct.Robs(1:nSU,frames_OnTrialsOfInterest_bool);
 
 %RobsMU
-RobsMU = Robs_strct.Robs(nSU+1:end,:);
+RobsMU = Robs_strct.Robs(nSU+1:end,frames_OnTrialsOfInterest_bool);
 
 %RobsMU_probe_ID
 RobsMU_probe_ID = transpose(Robs_strct.MU_chans);
@@ -128,18 +134,6 @@ Robs_rating =[];
 
 %block_inds
 block_inds = [cumsum(stimTiming.numFrames(isTrialOfInterest))' - (stimTiming.numFrames(find(isTrialOfInterest,1,'first'))-1); cumsum(stimTiming.numFrames(isTrialOfInterest))'];
-
-% %cloud_area
-% cloud_area = [StimulusAreaPerFrame{isTrialOfInterest}];
-%
-% disc_diameter = [DiscDiameterPerFrame{isTrialOfInterest}];
-%
-% %cloud_binary
-% cloud_binary = [useBinaryPerFrame{isTrialOfInterest}];
-
-%cloud_scale
-% cloud_scale = transpose(repelem(spatialscale(isTrialOfInterest), stimTiming.numFrames(isTrialOfInterest)));
-% spatialScalePerFrame(isTrialOfInterest);
 
 %datafilts
 datafilts = ones(size(RobsSU));
@@ -169,42 +163,6 @@ pixel_size = 1;
 %sacc_inds
 sacc_inds=[];
 
-%ss
-clusterIDs= cellfun(@(x) vertcat(x{2*find(isTrialOfInterest)}), {spkDataXline.spk_clusters_cellArray}, 'UniformOutput', false);
-clusterIDs = transpose(vertcat(clusterIDs{:}));
-clusterIDs = vertcat(clusterIDs);
-
-assert(numel(unique(clusterIDs)) == nSU + nMU);
-
-%spike_ts
-spike_ts_raw = cellfun(@(x) vertcat(x{2*find(isTrialOfInterest)}), {spkDataXline.spk_times_cellArray}, 'UniformOutput', false);
-spike_ts_raw = transpose(vertcat(spike_ts_raw{:}));
-spike_ts_raw = vertcat(spike_ts_raw);
-
-% this will get you spike times relative to trial start, ie in range 0 to 4:
-trlsecs = unique([trial(isTrialOfInterest).m_fStimulusON_MS])/1e3;
-trialStart = stimTiming.stimStartTimes(isTrialOfInterest);
-trialStop  = stimTiming.stimStopTimes(isTrialOfInterest);
-spike_ts_raw = spike_ts_raw(:);
-trialStart   = trialStart(:);
-trialStop    = trialStop(:);
-
-trialIdx = discretize(spike_ts_raw, [trialStart; inf]);
-
-valid = ~isnan(trialIdx) & trialIdx >= 1 & trialIdx <= numel(trialStart);
-
-valid2 = false(size(valid));
-valid2(valid) = spike_ts_raw(valid) >= trialStart(trialIdx(valid)) & ...
-    spike_ts_raw(valid) <= trialStop(trialIdx(valid));
-
-valid = valid & valid2;
-
-spike_ts_raw = spike_ts_raw(valid);
-trialIdx     = trialIdx(valid);
-spike_ts     = spike_ts_raw - trialStart(trialIdx) + (trialIdx - 1) * trlsecs;
-
-%stim
-
 stimW = 60;
 stimH = 60;
 
@@ -225,64 +183,38 @@ else
 end
 
 %stim_location
-modal_stim_area = mode([trial(isTrialOfInterest).m_aiStimulusArea]');
+%modal_stim_area = mode([trial(isTrialOfInterest).m_aiStimulusArea]');
 
+
+%% Stimulus area and location
 if any(strcmpi(trialLabel, {'ccloud'}))
-    if computerLocation < 10
-        % this line does not work in Dan lab
-        medianTiledStimulusRect = median(cat(3, trial(isTrialOfInterest).m_aiTiledStimulusRect),3, 'omitnan');
-    else
-        % previous code that worked
-        if isfield(trial{1}, 'm_aiTiledStimulusRect')
-            TiledStimulusRect = cellfun(@(x) x.m_aiTiledStimulusRect, trial(isTrialOfInterest), 'UniformOutput', false);
-        else
-            StimulusRect = cellfun(@(x) x.m_aiStimulusRect, trial(isTrialOfInterest), 'UniformOutput', false);
-            TiledStimulusRect = StimulusRect; %%%%% Only for old datasets before tiling (e.g., 7/07/22)
-        end
-        medianTiledStimulusRect = median(cat(3, TiledStimulusRect{:}),3);
+    try
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiTiledStimulusRect);
+    catch
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiStimulusRect);
     end
+
+    medianTiledStimulusRect = median(TiledStimulusRect, 3, 'omitnan');
+
+    median_stim_area = medianTiledStimulusRect(3) - medianTiledStimulusRect(1);
 
     % stim_location is [x, y, width, height] where x and y are coordinates
     % of bottom left corner
-    stim_location = [medianTiledStimulusRect(:,1:2) medianTiledStimulusRect(:,1:2)+modal_stim_area];
-elseif any(strcmpi(trialLabel, {'discProbe'}))
+    stim_location = [medianTiledStimulusRect(:,1:2) medianTiledStimulusRect(:,1:2)+median_stim_area];
 
-    medianStimRect = median(vertcat(trial(isTrialOfInterest).m_aiStimulusRect),1);
-    medianStimCenter = [mean(medianStimRect([1,3])), mean(medianStimRect([2,4]))];
-    stim_location = medianStimCenter;
-elseif any(strcmpi(trialLabel, {'hartley'}))
-    medianStimRect = median(vertcat(trial(isTrialOfInterest).m_aiStimulusRect),1);
-    medianStimCenter = [mean(medianStimRect([1,3])), mean(medianStimRect([2,4]))];
-    stim_location = [medianStimCenter - modal_stim_area/2, repmat(modal_stim_area,1,2)];
+    % stim delta
+    stim_location_deltas = TiledStimulusRect(1,1:2,:) - medianTiledStimulusRect(1,1:2);
+    stim_location_deltas = transpose(reshape(stim_location_deltas,2, []));
+
+elseif any(strcmpi(trialLabel, {'discProbe', 'hartley'}))
+    StimulusRect = cat(3, trial(isTrialOfInterest).m_aiStimulusRect);
+    medianStimRect = median(StimulusRect,3, 'omitnan');
+    median_stim_area = medianStimRect(3) - medianStimRect(1);
+    stim_location = [medianStimRect(:,1:2) medianStimRect(:,1:2)+median_stim_area];
+    stim_location_deltas = StimulusRect(1,1:2,:) - medianStimRect(1,1:2);
+    stim_location_deltas = transpose(reshape(stim_location_deltas,2, []));
+
 end
-
-%stim_location_deltas: first two elements of first row of TiledStimulusRect
-%minus median stim_location x and y
-
-if (computerLocation < 10) || isfield(trial{1}, 'm_aiTiledStimulusRect')
-    stim_location_deltas = cellfun(@(x) x(1,1:2) - stim_location(1,1:2), {trial(isTrialOfInterest).m_aiTiledStimulusRect}, 'UniformOutput',false);
-else
-    stim_location_deltas = cellfun(@(x) x(1,1:2) - stim_location(1,1:2), TiledStimulusRect(isTrialOfInterest), 'UniformOutput',false);
-end
-stim_location_deltas = vertcat(stim_location_deltas{:});
-
-% stimscale
-% stimscale = (stim_location(3)-stim_location(1))/60;
-
-% %stimtype
-% stimtype = [DualstimPrimaryuseRGBCloudPerFrame{isTrialOfInterest}];
-%
-% %trialID
-% trialID = [TrialIDPerFrame{isTrialOfInterest}];
-%
-%trial_start_ts
-trial_start_ts = [stimTiming.stimStartTimes(isTrialOfInterest)]';
-%
-% %useLeye
-% useLeye = [UseLeyePerFrame{isTrialOfInterest}];
-%
-% %useReye
-% useReye = [UseReyePerFrame{isTrialOfInterest}];
 
 %valid_data
 totalFrames = sum(stimTiming.numFrames(isTrialOfInterest));
@@ -304,18 +236,11 @@ use_inds_fix(use_inds_fix==0)=[];
 
 valid_data = use_inds_fix;
 
-%% remap cluster ids from 1 to number of clusters
-
-uniqueClusterIDs = [Robs_strct.SU_clusters; Robs_strct.MU_clusters];
-
-spikeIDs_unsorted = transpose(accumarray(transpose(1:numel(clusterIDs)), clusterIDs', [], @(x) find(uniqueClusterIDs==x)));
-[spikeIDs, sortBySpikeID] = sort(spikeIDs_unsorted);
-spike_ts_sorted = transpose(spike_ts(sortBySpikeID));
-
 
 %% Make list of reward times on each trial
 
 % juice times in plexon time
+trial_start_ts = stimTiming.stimStartTimes';
 
 REW_ON_ts = events.timeStamps(events.strobeNumber == g_strcts.g_strctSystemCodes.m_iJuiceON);
 REW_OFF_ts = events.timeStamps(events.strobeNumber == g_strcts.g_strctSystemCodes.m_iJuiceOFF);
