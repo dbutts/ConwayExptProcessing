@@ -8,6 +8,17 @@
 setPathsAndFlags;
 addpath(genpath(fullfile(codedir, 'ConwayExptProcessing')))
 
+
+if ~exist('t_offset_sec', 'var')
+    t_offset_sec = 0;
+end
+
+fprintf('Time offset from previous plexon files = %f\n', t_offset_sec);
+
+% t_offset_sec = input('Total time of previous plexon recordings: ');
+% if isempty(t_offset)
+%     t_offset_sec = 0;
+% end
 %% Initialization for everyone given setup
 
 pl2 = PL2ReadFileIndex(plexon_fname);
@@ -30,7 +41,14 @@ monkey_name = g_strcts.g_strctAppConfig.m_strctSubject.m_strName;
 tic;
 fprintf('Loading Kofiko eye signals and converting to plexon time\n')
 B = KofikoPlexonStrobesLinReg(g_strcts, plexon_fname);
+% numDigitsInLastSpkChan = ceil(log10(length(pl2.SpikeChannels)));
+% fs = pl2.SpikeChannels{1}.SamplesPerSecond;
+% [adfreq,n,ts,fn,ad] = plx_ad_v('/home/bizon/Data/V1_Fovea/Sprout/261211/261211_165137_Sprout.pl2', ['SPKC' num2str(1, ['%0' num2str(numDigitsInLastSpkChan) '.f'])]);
+% B(1) = B(1) + n/fs;
 
+%B(1) = B(1) + t_offset_sec;
+
+t_offset_sec
 %% Plexon eye data
 
 % make vector of plexon sample times, starting at 0
@@ -61,7 +79,7 @@ stimTiming = getStimTiming(trial, B);
 %% %%%%%%%%%%%%% Load and organize spike data %%%%%%%%%%%%%
 % if using kilosort
 
-spkData = organizeSpikeDataByTrial(stimTiming.stimIntervals,plexon_fname, minSpikes, ks_path, onlineSortingOnly);
+spkData = organizeSpikeDataByTrial(stimTiming.stimIntervals,plexon_fname, minSpikes, ks_path, onlineSortingOnly, t_offset_sec);
 
 %% %%%%%%%%%%%%% Extract fixinfo %%%%%%%%%%%%%
 
@@ -110,7 +128,7 @@ hartleyTrialIdx = strcmpi( {trial.m_strTrialType}', 'Dual Stim') & vertcat(trial
 
 ccloudTrialIdx = ccloudTrialIdx & goodFixationIdx & [trial.m_aiStimulusArea]' > 2;
 discProbeTrialIdx = discProbeTrialIdx & goodFixationIdx;
-hartleyTrialIdx = hartleyTrialIdx & goodFixationIdx;
+hartleyTrialIdx = hartleyTrialIdx & goodFixationIdx & [trial.m_aiStimulusArea]' > 2;
 
 isTrialOfInterestIndices = {ccloudTrialIdx, discProbeTrialIdx, hartleyTrialIdx};
 trialLabels = {'ccloud', 'discProbe', 'hartley'};
@@ -124,6 +142,7 @@ if isfield(spkData, 'spkDataOffline')
 else
     Robs_strct_online = buildRobs(spkData.spkDataOnline, stimTiming,upSampleFactor);
 end
+
 for i = 1:numel(isTrialOfInterestIndices)
     isTrialOfInterest = isTrialOfInterestIndices{i};
     if sum(isTrialOfInterest) > 0

@@ -7,9 +7,11 @@ end
 cache = containers.Map('KeyType','char','ValueType','any');
 
 nTrials = numel(trial);
+% 
+ primaryStimPresent =  [trial.m_aiStimulusArea] > 2;
+ secondaryStimPresent = [trial.m_aiSecondaryStimulusArea] > 2;
 
-primaryStimPresent =  [trial.m_aiStimulusArea] > 2;
-secondaryStimPresent = [trial.m_aiSecondaryStimulusArea] > 2;
+
 
 stim1_cellArray = cell(nTrials,1);
 stim2_cellArray = cell(nTrials,1);
@@ -32,7 +34,8 @@ stimseq_ET_bars = cellfun(@(x,y) x(1:y:end), {trial.stimseq_ET_bars}, num2cell(c
 for t = 1:nTrials
     %% DUAL STIM
     if strcmpi(trial(t).m_strTrialType, 'Dual Stim')
-        if primaryStimPresent(t)
+        
+        if true %primaryStimPresent(t)
              % imScalar =  fix(trial(t).m_aiStimulusArea/ 60);
              % imScalar = max([imScalar,1]);
 
@@ -53,7 +56,7 @@ for t = 1:nTrials
                         trial(t), stimpath, stimseq{t}, cache, LumScale);
             end
 
-            if secondaryStimPresent(t)
+            if true %secondaryStimPresent(t)
                  % imScalar =  fix(trial(t).m_aiSecondaryStimulusArea / 60);
                  % imScalar = max([imScalar,1]);
 

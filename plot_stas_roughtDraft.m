@@ -50,10 +50,8 @@ for i = 1:size(STA,1)
     figure;
     subplot_counter = 1;
     %tl = tiledlayout(3,6,'TileSpacing','tight','Padding','tight');
-    chanNum =chans(i) - 1;
+    chanNum =chans(i);
     clusterNum =clusters(i);
-
-    
     
     figTitle = sprintf('Chan %d, unit %d, spikes: %d', ...
         chanNum, clusterNum, N);

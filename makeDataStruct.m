@@ -182,10 +182,36 @@ else
     stim_area = repelem([trial(isTrialOfInterest).m_iDiscDiameter], stimTiming.numFrames(isTrialOfInterest));
 end
 
+stim2_area =  repelem([trial(isTrialOfInterest).m_aiSecondaryStimulusArea], stimTiming.numFrames(isTrialOfInterest));
+
 %stim_location
 %modal_stim_area = mode([trial(isTrialOfInterest).m_aiStimulusArea]');
 
+hartley_sideLength = nan;
+hartley_scalar = nan;
+hartley_method = nan;
 
+if strcmpi(trialLabel, 'hartley')
+    hartley_dims = size(g_strcts.g_astrctAllParadigms{1}.hartleyset.hartleys);
+    hartley_sideLength = hartley_dims(1);
+    hartley_scalar = median(stim_area) / hartley_sideLength;
+end
+
+
+% figure out how Hartley was made
+% if strcmpi(trialLabel, 'hartley')
+%     hartley_dims = size(g_strcts.g_astrctAllParadigms{1}.hartleyset.hartleys);
+%     hartley_sideLength = hartley_dims(1);
+%     hartley_scalar = median(stim_area) / hartley_sideLength;
+%     % figure out hartley method
+%     H = g_strcts.g_astrctAllParadigms{1}.hartleyset.hartleys;
+%     H1 = makeHartleyFromParams(g_strcts.g_astrctAllParadigms{1}.hartleyset.hartleys60_meta', hartley_sideLength, hartley_scalar, 1);
+%     H2 = makeHartleyFromParams(g_strcts.g_astrctAllParadigms{1}.hartleyset.hartleys60_meta', hartley_sideLength, hartley_scalar, 2);
+%     H1 = permute(H1, [1 2 4 3]);
+%     H2 = permute(H2, [1 2 4 3]);
+% 
+% else
+% end
 %% Stimulus area and location
 if any(strcmpi(trialLabel, {'ccloud'}))
     try
@@ -216,6 +242,78 @@ elseif any(strcmpi(trialLabel, {'discProbe', 'hartley'}))
 
 end
 
+%% Secondary stim 
+try
+    try
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiTiledSecondaryStimulusRect);
+    catch
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiSecondaryStimulusRect);
+    end
+catch
+    tempArea = [trial(isTrialOfInterest).m_aiSecondaryStimulusArea]';
+    tempCenter = vertcat(trial(isTrialOfInterest).m_aiCenterOfSecondaryStimulus);
+
+    % get in PTB format [left, top, right, bottom
+
+    left = tempCenter(1) - tempArea/2;
+    top = tempCenter(2) - tempArea/2;
+    right = tempCenter(1) + tempArea/2;
+    bottom = tempCenter(2) + tempArea/2;
+    TiledStimulusRect = [left, top, right, bottom];
+
+end
+
+medianTiledStimulusRect = median(TiledStimulusRect, 3, 'omitnan');
+
+median_stim2_area = medianTiledStimulusRect(3) - medianTiledStimulusRect(1);
+
+% stim_location is [x, y, width, height] where x and y are coordinates
+% of bottom left corner
+stim2_location = [medianTiledStimulusRect(:,1:2) medianTiledStimulusRect(:,1:2)+median_stim2_area];
+
+% stim delta
+stim2_location_deltas = TiledStimulusRect(1,1:2,:) - medianTiledStimulusRect(1,1:2);
+stim2_location_deltas = transpose(reshape(stim2_location_deltas,2, []));
+
+
+
+
+%% Tertiary stim
+
+try
+    try
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiTiledTertiaryStimulusRect);
+    catch
+        TiledStimulusRect = cat(3, trial(isTrialOfInterest).m_aiTertiaryStimulusRect);
+    end
+catch
+
+     tempArea = [trial(isTrialOfInterest).m_aiSecondaryStimulusArea]'; % sic, there is no m_aiTertiaryStimulusArea field
+    tempCenter = vertcat(trial(isTrialOfInterest).m_aiCenterOfTertiaryStimulus);
+
+    % get in PTB format [left, top, right, bottom
+
+    left = tempCenter(1) - tempArea/2;
+    top = tempCenter(2) - tempArea/2;
+    right = tempCenter(1) + tempArea/2;
+    bottom = tempCenter(2) + tempArea/2;
+    TiledStimulusRect = [left, top, right, bottom];
+
+end
+medianTiledStimulusRect = median(TiledStimulusRect, 3, 'omitnan');
+
+median_stim3_area = medianTiledStimulusRect(3) - medianTiledStimulusRect(1);
+
+% stim_location is [x, y, width, height] where x and y are coordinates
+% of bottom left corner
+stim3_location = [medianTiledStimulusRect(:,1:2) medianTiledStimulusRect(:,1:2)+median_stim3_area];
+
+% stim delta
+stim3_location_deltas = TiledStimulusRect(1,1:2,:) - medianTiledStimulusRect(1,1:2);
+stim3_location_deltas = transpose(reshape(stim3_location_deltas,2, []));
+
+%%
+
 %valid_data
 totalFrames = sum(stimTiming.numFrames(isTrialOfInterest));
 tvec=1:totalFrames;
@@ -241,6 +339,7 @@ valid_data = use_inds_fix;
 
 % juice times in plexon time
 trial_start_ts = stimTiming.stimStartTimes';
+trial_start_ts = trial_start_ts(isTrialOfInterest);
 
 REW_ON_ts = events.timeStamps(events.strobeNumber == g_strcts.g_strctSystemCodes.m_iJuiceON);
 REW_OFF_ts = events.timeStamps(events.strobeNumber == g_strcts.g_strctSystemCodes.m_iJuiceOFF);
@@ -315,8 +414,11 @@ data.stim = stim;
 data.stim2 = stim2;
 data.stim3 = stim3;
 data.stim_area = stim_area;
+data.stim2_area = stim2_area;
 data.stim_location = stim_location;
 data.stim_location_deltas = stim_location_deltas;
+data.stim2_location_deltas = stim2_location_deltas;
+data.stim3_location_deltas = stim3_location_deltas;
 %data.stimscale = stimscale;
 data.stimtype = stimtype;
 data.trialID = trialID;
@@ -333,5 +435,9 @@ data.SU_chans = Robs_strct.SU_chans';
 data.MU_chans = Robs_strct.MU_chans';
 data.SU_arrays= Robs_strct.SU_arrays';
 data.MU_arrays = Robs_strct.MU_arrays';
-
+data.hartley_sideLength = hartley_sideLength;
+data.hartley_scalar = hartley_scalar;
+data.date_processed = datetime('now');
+data.user = char(java.lang.System.getProperty('user.name'));
+%data.hartley_method = hartley_method;
 end

@@ -13,11 +13,9 @@ spike_ts_raw = vertcat(spike_ts_raw);
 
 % this will get you spike times relative to trial start, ie in range 0 to 4:
 trlsecs = unique([trial.m_fStimulusON_MS])/1e3;
-trialStart = stimTiming.stimStartTimes;
-trialStop  = stimTiming.stimStopTimes;
+trialStart = stimTiming.stimStartTimes(:);
+trialStop  = stimTiming.stimStopTimes(:);
 spike_ts_raw = spike_ts_raw(:);
-trialStart   = trialStart(:);
-trialStop    = trialStop(:);
 
 trialIdx = discretize(spike_ts_raw, [trialStart; inf]);
 
@@ -36,11 +34,23 @@ spike_ts     = spike_ts_raw - trialStart(trialIdx) + (trialIdx - 1) * trlsecs;
 %% remap cluster ids from 1 to number of clusters
 
 % 1 if spike happened ont rial of interest, 0 otherwise
-spikeOnTrialOfInterest_bool = repelem(isTrialOfInterest, cellfun(@numel,spkDataXline.spk_times_cellArray(2:2:end)));
+
+spk_times_cellArray = [spkDataXline.spk_times_cellArray];
+
+spk_times_cellArray_concatenated= cell(size(spk_times_cellArray,1), 1);
+for i = 1:size(spk_times_cellArray,1)
+    spk_times_cellArray_concatenated{i} = vertcat(spk_times_cellArray{i,:});
+end
+
+
+
+spikeOnTrialOfInterest_bool = repelem(isTrialOfInterest, cellfun(@numel,spk_times_cellArray_concatenated(2:2:end)));
 
 uniqueClusterIDs = [Robs_strct.SU_clusters; Robs_strct.MU_clusters];
 
 % 1st clusterID of uniqueClusterIDs becomes 1, 2nd becomes 2, etc. 
+
+try
 spikeIDs_unsorted = transpose(accumarray(transpose(1:numel(clusterIDs)), clusterIDs', [], @(x) find(uniqueClusterIDs==x)));
 [spikeIDs, sortBySpikeID] = sort(spikeIDs_unsorted);
 spikeOnTrialsOfInterest_bool_sorted = spikeOnTrialOfInterest_bool(sortBySpikeID);
@@ -54,5 +64,10 @@ spike_ts_sorted = transpose(spike_ts(sortBySpikeID));
 
 spike_ts_sorted_OnTrialsOfInterest = transpose(spike_ts_sorted(spikeOnTrialsOfInterest_bool_sorted));
 spikeIDs_OnTrialsOfInterest = spikeIDs(spikeOnTrialsOfInterest_bool_sorted);
+catch ME
+    warning(ME.message)
+    spike_ts_sorted_OnTrialsOfInterest = [];
+    spikeIDs_OnTrialsOfInterest = [];
+end
 
 end

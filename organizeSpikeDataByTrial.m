@@ -1,10 +1,14 @@
-function spkData = organizeSpikeDataByTrial(stimIntervals,plexon_fname, minSpikes, ks_path, onlineSortingOnly)
+function spkData = organizeSpikeDataByTrial(stimIntervals,plexon_fname, minSpikes, ks_path, onlineSortingOnly, t_offset_sec)
 
 spkData = struct;
 spk_offset = droptestcheck(plexon_fname);
 pl2 = PL2ReadFileIndex(plexon_fname);
 fs = pl2.SpikeChannels{1}.SamplesPerSecond;
 nBins = numel(stimIntervals) - 1;
+
+if nargin < 6
+    t_offset_sec = 0;
+end
 
 if nargin < 5
     onlineSortingOnly = 1;
@@ -14,7 +18,7 @@ if nargin < 4
     ks_path = '';
 end
 
-if nargin == 5 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.npy'))) || ~ isempty(dir(fullfile(ks_path, '**/spike_times.npy'))))
+if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.npy'))) || ~ isempty(dir(fullfile(ks_path, '**/spike_times.npy'))))
 
     spike_times_dir = dir(fullfile(ks_path, '**/spike_times.npy'));
     spike_times_folders = {spike_times_dir(:).folder};
@@ -36,6 +40,9 @@ if nargin == 5 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
         spike_times_folder = spike_times_folders{f};
         spk_times = readNPY(fullfile(spike_times_folder, 'spike_times.npy'));
         spk_times = double(spk_times) / fs + spk_offset; % convert to seconds
+
+        spk_times = spk_times - t_offset_sec;
+
         spk_clusters = readNPY(fullfile(spike_times_folder, 'spike_clusters.npy'))...
             + cluster_offset;
         cluster_KSLabel = tdfread(fullfile(spike_times_folder, 'cluster_KSLabel.tsv'));
@@ -135,7 +142,7 @@ if nargin == 5 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
     end
 end
 
-% ONLINE SORTING
+%% ONLINE SORTING
 
 %     wfcounts - 2-dimensional array of waveform counts for each unit
 %      wfcounts(i, j) is the number of waveforms for channel j-1, unit i
