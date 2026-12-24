@@ -22,8 +22,19 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
 
     spike_times_dir = dir(fullfile(ks_path, '**/spike_times.npy'));
     spike_times_folders = {spike_times_dir(:).folder};
+
+    priority = zeros(size(spike_times_folders));
+    priority(endsWith(spike_times_folders, 'laminar')) = 1;
+    priority(endsWith(spike_times_folders, 'nform', 'IgnoreCase', true)) = 2;
+    priority(endsWith(spike_times_folders, 'utah', 'IgnoreCase', true)) = 3;
+    priority(priority == 0) = 2;
+    % Sort by priority
+    [~, idx] = sort(priority);
+    spike_times_folders =spike_times_folders(idx);
+
     assert(~isempty(spike_times_dir));
     [~, ks_folders, ~] =  cellfun(@fileparts, spike_times_folders, 'UniformOutput', false);
+
     tokens = regexp(ks_folders, '^[^_]+_([^_]+)', 'tokens');
     array_labels = cellfun(@(t) t{1}{1}, tokens, 'UniformOutput', false);
 
@@ -35,6 +46,7 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
     chan_offset = 0;
     cluster_offset = 0;
     for f = 1:numel(ks_folders)
+         fprintf('Channel offset: %d \t Cluster offset: %d\n', chan_offset, cluster_offset)
          this_array_label = array_labels{f};
 
         spike_times_folder = spike_times_folders{f};
@@ -139,7 +151,11 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
         % update cluster offset, and keep track of them
         cluster_offset = max(cluster_id)+1;
 
+     
+
     end
+
+    
 end
 
 %% ONLINE SORTING

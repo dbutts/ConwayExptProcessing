@@ -42,28 +42,26 @@ for i = 1:size(spk_times_cellArray,1)
     spk_times_cellArray_concatenated{i} = vertcat(spk_times_cellArray{i,:});
 end
 
-
-
 spikeOnTrialOfInterest_bool = repelem(isTrialOfInterest, cellfun(@numel,spk_times_cellArray_concatenated(2:2:end)));
 
 uniqueClusterIDs = [Robs_strct.SU_clusters; Robs_strct.MU_clusters];
 
-% 1st clusterID of uniqueClusterIDs becomes 1, 2nd becomes 2, etc. 
+% 1st clusterID of uniqueClusterIDs becomes 1, 2nd becomes 2, etc.
 
 try
-spikeIDs_unsorted = transpose(accumarray(transpose(1:numel(clusterIDs)), clusterIDs', [], @(x) find(uniqueClusterIDs==x)));
-[spikeIDs, sortBySpikeID] = sort(spikeIDs_unsorted);
-spikeOnTrialsOfInterest_bool_sorted = spikeOnTrialOfInterest_bool(sortBySpikeID);
-spike_ts_sorted = transpose(spike_ts(sortBySpikeID));
+    spikeIDs_unsorted = transpose(accumarray(transpose(1:numel(clusterIDs)), clusterIDs', [], @(x) find(uniqueClusterIDs==x)));
+    [spikeIDs, sortBySpikeID] = sort(spikeIDs_unsorted);
+    spikeOnTrialsOfInterest_bool_sorted = spikeOnTrialOfInterest_bool(sortBySpikeID);
+    spike_ts_sorted = transpose(spike_ts(sortBySpikeID));
 
-%% now, only include spikes_ts and spikeIDs that occurred during trials of interest
+    %% now, only include spikes_ts and spikeIDs that occurred during trials of interest
 
-% we have list of spike times in order (spike_ts_raw), and a list of
-% stim/trial start and stop times (stimTiming), and the a boolean vector indexing trials
-% of interest (isTrialOfInterest)
+    % we have list of spike times in order (spike_ts_raw), and a list of
+    % stim/trial start and stop times (stimTiming), and the a boolean vector indexing trials
+    % of interest (isTrialOfInterest)
 
-spike_ts_sorted_OnTrialsOfInterest = transpose(spike_ts_sorted(spikeOnTrialsOfInterest_bool_sorted));
-spikeIDs_OnTrialsOfInterest = spikeIDs(spikeOnTrialsOfInterest_bool_sorted);
+    spike_ts_sorted_OnTrialsOfInterest = transpose(spike_ts_sorted(spikeOnTrialsOfInterest_bool_sorted));
+    spikeIDs_OnTrialsOfInterest = spikeIDs(spikeOnTrialsOfInterest_bool_sorted);
 catch ME
     warning(ME.message)
     spike_ts_sorted_OnTrialsOfInterest = [];
