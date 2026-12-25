@@ -8,7 +8,6 @@
 setPathsAndFlags;
 addpath(genpath(fullfile(codedir, 'ConwayExptProcessing')))
 
-
 if ~exist('t_offset_sec', 'var')
     t_offset_sec = 0;
 end
@@ -47,8 +46,6 @@ B = KofikoPlexonStrobesLinReg(g_strcts, plexon_fname);
 % B(1) = B(1) + n/fs;
 
 %B(1) = B(1) + t_offset_sec;
-
-t_offset_sec
 %% Plexon eye data
 
 % make vector of plexon sample times, starting at 0

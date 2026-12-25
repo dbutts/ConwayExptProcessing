@@ -2,6 +2,7 @@ function spkData = organizeSpikeDataByTrial(stimIntervals,plexon_fname, minSpike
 
 spkData = struct;
 spk_offset = droptestcheck(plexon_fname);
+%spk_offset=0;
 pl2 = PL2ReadFileIndex(plexon_fname);
 fs = pl2.SpikeChannels{1}.SamplesPerSecond;
 nBins = numel(stimIntervals) - 1;
@@ -151,11 +152,7 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
         % update cluster offset, and keep track of them
         cluster_offset = max(cluster_id)+1;
 
-     
-
     end
-
-    
 end
 
 %% ONLINE SORTING
