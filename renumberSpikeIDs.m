@@ -1,17 +1,27 @@
 function [spikeIDs, spike_ts] =...
     renumberSpikeIDs(Robs_strct, spkDataXline, trial, stimTiming, isTrialOfInterest)
 
-clusterIDs = cellfun(@(x) vertcat(x{2*find(isTrialOfInterest)}), ...
-    {spkDataXline.spk_clusters_cellArray}, 'UniformOutput', false);
+% Need to do this in case ther are multiple arrays:
+clusterIDs = cellfun(@(x) vertcat(x{:}), num2cell([spkDataXline.spk_clusters_cellArray], 2), 'UniformOutput', false);
+spike_times_cellArray = cellfun(@(x) vertcat(x{:}), num2cell([spkDataXline.spk_times_cellArray], 2), 'UniformOutput', false);
+
+clusterIDs = vertcat(clusterIDs{2*find(isTrialOfInterest)});
+spike_ts_raw = vertcat(spike_times_cellArray{2*find(isTrialOfInterest)});
+% 
+% 
+% clusterIDs = cellfun(@(x) vertcat(x(2*find(isTrialOfInterest))), ...
+%     clusterIDs, 'UniformOutput', false);
+% 
+% 
+% spike_ts_raw = cellfun(@(x) vertcat(x{2*find(isTrialOfInterest)}),...
+%     {spkDataXline.spk_times_cellArray}, 'UniformOutput', false);
+% 
 
 all_clusterIDs =  [Robs_strct.SU_clusters; Robs_strct.MU_clusters];
 
-clusterIDs = vertcat(clusterIDs{:});
+%clusterIDs = vertcat(clusterIDs{:});
 
-spike_ts_raw = cellfun(@(x) vertcat(x{2*find(isTrialOfInterest)}),...
-    {spkDataXline.spk_times_cellArray}, 'UniformOutput', false);
-
-spike_ts_raw = vertcat(spike_ts_raw{:});
+%spike_ts_raw = vertcat(spike_ts_raw{:});
 
 trialStart = stimTiming.stimStartTimes(:);
 
@@ -20,7 +30,7 @@ stimDur = [trial(isTrialOfInterest).m_fStimulusON_MS]'/1e3;
 cum_time = [0; cumsum(stimDur(2:end))];
 
 spike_ts_unsorted = cellfun(@(spk_ts, start, t) spk_ts - start + t,...
-    spkDataXline.spk_times_cellArray(2*find(isTrialOfInterest)),...
+    spike_times_cellArray(2*find(isTrialOfInterest)),...
     num2cell(stimTiming.stimStartTimes(isTrialOfInterest)),...
     num2cell(cum_time), 'UniformOutput', false);
 

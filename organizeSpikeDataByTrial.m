@@ -19,7 +19,7 @@ if nargin < 4
     ks_path = '';
 end
 
-if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.npy'))) || ~ isempty(dir(fullfile(ks_path, '**/spike_times.npy'))))
+if  ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.npy'))) || ~ isempty(dir(fullfile(ks_path, '**/spike_times.npy'))))
 
     spike_times_dir = dir(fullfile(ks_path, '**/spike_times.npy'));
     spike_times_folders = {spike_times_dir(:).folder};
@@ -58,7 +58,8 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
 
         spk_clusters = readNPY(fullfile(spike_times_folder, 'spike_clusters.npy'))...
             + cluster_offset;
-        cluster_KSLabel = tdfread(fullfile(spike_times_folder, 'cluster_KSLabel.tsv'));
+     
+        %  cluster_KSLabel = tdfread(fullfile(spike_times_folder, 'cluster_KSLabel.tsv'));
 
         chan_map = readNPY(fullfile(spike_times_folder, 'channel_map.npy'));
         chan_map = chan_map + chan_offset; % make channel numbers unique within array
@@ -70,6 +71,7 @@ if nargin == 6 && ~onlineSortingOnly && (isfile((fullfile(ks_path, 'spike_times.
             n_spikes = cluster_info.n_spikes;
             chan_best = cluster_info.ch + double(chan_offset);
         else
+            warning('cluster_info.tsv file not found');
             cluster_group = tdfread(fullfile(spike_times_folder, 'cluster_group.tsv'));
             cluster_group.cluster_id = cluster_group.cluster_id + cluster_offset;
 
